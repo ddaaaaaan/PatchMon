@@ -129,6 +129,7 @@ type Querier interface {
 	CreateComplianceRule(ctx context.Context, arg CreateComplianceRuleParams) (ComplianceRule, error)
 	CreateComplianceScan(ctx context.Context, arg CreateComplianceScanParams) (ComplianceScan, error)
 	CreateDiscordUser(ctx context.Context, arg CreateDiscordUserParams) error
+	CreateDockerRegistry(ctx context.Context, arg CreateDockerRegistryParams) (DockerRegistry, error)
 	CreateHost(ctx context.Context, arg CreateHostParams) error
 	CreateHostGroup(ctx context.Context, arg CreateHostGroupParams) error
 	CreateNotificationDestination(ctx context.Context, arg CreateNotificationDestinationParams) (NotificationDestination, error)
@@ -150,6 +151,7 @@ type Querier interface {
 	DeleteContainer(ctx context.Context, id string) error
 	DeleteContainersByIDs(ctx context.Context, dollar_1 []string) error
 	DeleteDashboardPreferencesByUserID(ctx context.Context, userID string) error
+	DeleteDockerRegistry(ctx context.Context, id string) error
 	DeleteExpiredSessions(ctx context.Context) error
 	DeleteExpiredTrustedDevices(ctx context.Context) error
 	DeleteHost(ctx context.Context, id string) error
@@ -164,6 +166,7 @@ type Querier interface {
 	DeleteHostsByIDs(ctx context.Context, dollar_1 []string) error
 	DeleteImageByID(ctx context.Context, id string) error
 	DeleteImageUpdatesByImageID(ctx context.Context, imageID string) error
+	DeleteImageUpdatesByImageIDAndSource(ctx context.Context, arg DeleteImageUpdatesByImageIDAndSourceParams) error
 	DeleteImagesByIDs(ctx context.Context, dollar_1 []string) error
 	DeleteNetwork(ctx context.Context, id string) error
 	DeleteNotificationDestination(ctx context.Context, id string) error
@@ -227,6 +230,8 @@ type Querier interface {
 	GetDockerDashboardStats(ctx context.Context) (GetDockerDashboardStatsRow, error)
 	GetDockerHostsByIDs(ctx context.Context, dollar_1 []string) ([]GetDockerHostsByIDsRow, error)
 	GetDockerHostsMinimalByIDs(ctx context.Context, dollar_1 []string) ([]GetDockerHostsMinimalByIDsRow, error)
+	GetDockerRegistryByID(ctx context.Context, id string) (DockerRegistry, error)
+	GetDockerRegistryByURL(ctx context.Context, url string) (DockerRegistry, error)
 	GetFirstComplianceProfileByType(ctx context.Context, type_ string) (ComplianceProfile, error)
 	GetFirstSettings(ctx context.Context) (Setting, error)
 	GetHomepageStats(ctx context.Context, since pgtype.Timestamp) (GetHomepageStatsRow, error)
@@ -350,6 +355,8 @@ type Querier interface {
 	ListContainers(ctx context.Context, arg ListContainersParams) ([]DockerContainer, error)
 	ListDashboardPreferencesByUserID(ctx context.Context, userID string) ([]DashboardPreference, error)
 	ListDockerHostsPaginated(ctx context.Context, arg ListDockerHostsPaginatedParams) ([]ListDockerHostsPaginatedRow, error)
+	// Registry credentials
+	ListDockerRegistries(ctx context.Context) ([]DockerRegistry, error)
 	ListHostGroups(ctx context.Context) ([]HostGroup, error)
 	ListHostGroupsWithHostCount(ctx context.Context) ([]ListHostGroupsWithHostCountRow, error)
 	ListHosts(ctx context.Context) ([]Host, error)
@@ -357,6 +364,8 @@ type Querier interface {
 	ListHostsForPackage(ctx context.Context, arg ListHostsForPackageParams) ([]ListHostsForPackageRow, error)
 	ListHostsPaginated(ctx context.Context, arg ListHostsPaginatedParams) ([]ListHostsPaginatedRow, error)
 	ListImages(ctx context.Context, arg ListImagesParams) ([]DockerImage, error)
+	// Version check (registry sweep) support
+	ListImagesForVersionCheck(ctx context.Context, arg ListImagesForVersionCheckParams) ([]DockerImage, error)
 	ListJobHistoryByApiID(ctx context.Context, arg ListJobHistoryByApiIDParams) ([]JobHistory, error)
 	ListNeedingUpdates(ctx context.Context) ([]ListNeedingUpdatesRow, error)
 	ListNetworks(ctx context.Context, arg ListNetworksParams) ([]DockerNetwork, error)
@@ -408,6 +417,8 @@ type Querier interface {
 	RevokeSessionByID(ctx context.Context, arg RevokeSessionByIDParams) error
 	RevokeTrustedDeviceByID(ctx context.Context, arg RevokeTrustedDeviceByIDParams) error
 	SetHostAwaitingPostPatchReport(ctx context.Context, arg SetHostAwaitingPostPatchReportParams) error
+	SetImageCheckError(ctx context.Context, arg SetImageCheckErrorParams) error
+	SetImageChecked(ctx context.Context, arg SetImageCheckedParams) error
 	SetNewsletterSubscribed(ctx context.Context, id string) error
 	SetPatchRunPolicySnapshot(ctx context.Context, arg SetPatchRunPolicySnapshotParams) error
 	ToggleHostRepository(ctx context.Context, arg ToggleHostRepositoryParams) error
@@ -420,6 +431,7 @@ type Querier interface {
 	UpdateAutoEnrollmentToken(ctx context.Context, arg UpdateAutoEnrollmentTokenParams) error
 	UpdateAutoEnrollmentTokenLastUsedAt(ctx context.Context, id string) error
 	UpdateComplianceRule(ctx context.Context, arg UpdateComplianceRuleParams) error
+	UpdateDockerRegistry(ctx context.Context, arg UpdateDockerRegistryParams) error
 	UpdateHostApiCredentials(ctx context.Context, arg UpdateHostApiCredentialsParams) error
 	UpdateHostAutoUpdate(ctx context.Context, arg UpdateHostAutoUpdateParams) error
 	UpdateHostComplianceDefaultProfile(ctx context.Context, arg UpdateHostComplianceDefaultProfileParams) error
@@ -440,6 +452,7 @@ type Querier interface {
 	UpdateHostPing(ctx context.Context, id string) error
 	UpdateHostPrimaryInterface(ctx context.Context, arg UpdateHostPrimaryInterfaceParams) error
 	UpdateHostRebootStatus(ctx context.Context, arg UpdateHostRebootStatusParams) error
+	UpdateImageWatchSettings(ctx context.Context, arg UpdateImageWatchSettingsParams) error
 	UpdateJobHistoryCompleted(ctx context.Context, jobID string) error
 	UpdateJobHistoryDelayed(ctx context.Context, jobID string) error
 	UpdateJobHistoryFailed(ctx context.Context, arg UpdateJobHistoryFailedParams) error

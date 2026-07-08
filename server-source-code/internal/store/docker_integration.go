@@ -372,14 +372,16 @@ func (s *DockerStore) ReceiveDockerData(ctx context.Context, hostID string, payl
 		if err != nil {
 			continue // image may not exist yet, skip
 		}
-		digestInfo := ""
-		if u.CurrentDigest != "" || u.AvailableDigest != "" {
-			digestJSON, _ := json.Marshal(map[string]string{
-				"method":           "digest_comparison",
-				"current_digest":   u.CurrentDigest,
-				"available_digest": u.AvailableDigest,
-			})
-			digestInfo = string(digestJSON)
+		var currentDigest, availableDigest, updateKind *string
+		if u.CurrentDigest != "" {
+			currentDigest = &u.CurrentDigest
+		}
+		if u.AvailableDigest != "" {
+			availableDigest = &u.AvailableDigest
+		}
+		if currentDigest != nil || availableDigest != nil {
+			kind := "digest"
+			updateKind = &kind
 		}
 		severity := "digest_changed"
 		err = d.Queries.UpsertDockerImageUpdate(ctx, db.UpsertDockerImageUpdateParams{
@@ -389,7 +391,10 @@ func (s *DockerStore) ReceiveDockerData(ctx context.Context, hostID string, payl
 			AvailableTag:     u.AvailableTag,
 			IsSecurityUpdate: false,
 			Severity:         &severity,
-			ChangelogUrl:     &digestInfo,
+			CurrentDigest:    currentDigest,
+			AvailableDigest:  availableDigest,
+			UpdateKind:       updateKind,
+			Source:           "agent",
 			CreatedAt:        nowPg,
 			UpdatedAt:        nowPg,
 		})

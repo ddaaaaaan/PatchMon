@@ -137,6 +137,43 @@ func (q *Queries) CountVolumesByHostID(ctx context.Context, hostID string) (int3
 	return column_1, err
 }
 
+const createDockerRegistry = `-- name: CreateDockerRegistry :one
+INSERT INTO docker_registries (id, name, url, username, secret_enc, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
+RETURNING id, name, url, username, secret_enc, created_at, updated_at
+`
+
+type CreateDockerRegistryParams struct {
+	ID        string           `json:"id"`
+	Name      string           `json:"name"`
+	Url       string           `json:"url"`
+	Username  *string          `json:"username"`
+	SecretEnc *string          `json:"secret_enc"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+}
+
+func (q *Queries) CreateDockerRegistry(ctx context.Context, arg CreateDockerRegistryParams) (DockerRegistry, error) {
+	row := q.db.QueryRow(ctx, createDockerRegistry,
+		arg.ID,
+		arg.Name,
+		arg.Url,
+		arg.Username,
+		arg.SecretEnc,
+		arg.CreatedAt,
+	)
+	var i DockerRegistry
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Url,
+		&i.Username,
+		&i.SecretEnc,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteContainer = `-- name: DeleteContainer :exec
 DELETE FROM docker_containers WHERE id = $1
 `
@@ -155,6 +192,15 @@ func (q *Queries) DeleteContainersByIDs(ctx context.Context, dollar_1 []string) 
 	return err
 }
 
+const deleteDockerRegistry = `-- name: DeleteDockerRegistry :exec
+DELETE FROM docker_registries WHERE id = $1
+`
+
+func (q *Queries) DeleteDockerRegistry(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteDockerRegistry, id)
+	return err
+}
+
 const deleteImageByID = `-- name: DeleteImageByID :exec
 DELETE FROM docker_images WHERE id = $1
 `
@@ -170,6 +216,20 @@ DELETE FROM docker_image_updates WHERE image_id = $1
 
 func (q *Queries) DeleteImageUpdatesByImageID(ctx context.Context, imageID string) error {
 	_, err := q.db.Exec(ctx, deleteImageUpdatesByImageID, imageID)
+	return err
+}
+
+const deleteImageUpdatesByImageIDAndSource = `-- name: DeleteImageUpdatesByImageIDAndSource :exec
+DELETE FROM docker_image_updates WHERE image_id = $1 AND source = $2
+`
+
+type DeleteImageUpdatesByImageIDAndSourceParams struct {
+	ImageID string `json:"image_id"`
+	Source  string `json:"source"`
+}
+
+func (q *Queries) DeleteImageUpdatesByImageIDAndSource(ctx context.Context, arg DeleteImageUpdatesByImageIDAndSourceParams) error {
+	_, err := q.db.Exec(ctx, deleteImageUpdatesByImageIDAndSource, arg.ImageID, arg.Source)
 	return err
 }
 
@@ -545,6 +605,44 @@ func (q *Queries) GetDockerHostsMinimalByIDs(ctx context.Context, dollar_1 []str
 	return items, nil
 }
 
+const getDockerRegistryByID = `-- name: GetDockerRegistryByID :one
+SELECT id, name, url, username, secret_enc, created_at, updated_at FROM docker_registries WHERE id = $1
+`
+
+func (q *Queries) GetDockerRegistryByID(ctx context.Context, id string) (DockerRegistry, error) {
+	row := q.db.QueryRow(ctx, getDockerRegistryByID, id)
+	var i DockerRegistry
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Url,
+		&i.Username,
+		&i.SecretEnc,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getDockerRegistryByURL = `-- name: GetDockerRegistryByURL :one
+SELECT id, name, url, username, secret_enc, created_at, updated_at FROM docker_registries WHERE url = $1
+`
+
+func (q *Queries) GetDockerRegistryByURL(ctx context.Context, url string) (DockerRegistry, error) {
+	row := q.db.QueryRow(ctx, getDockerRegistryByURL, url)
+	var i DockerRegistry
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Url,
+		&i.Username,
+		&i.SecretEnc,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getHostDockerStats = `-- name: GetHostDockerStats :one
 SELECT
     COUNT(*)::int,
@@ -568,7 +666,7 @@ func (q *Queries) GetHostDockerStats(ctx context.Context, hostID string) (GetHos
 }
 
 const getImageByID = `-- name: GetImageByID :one
-SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at FROM docker_images WHERE id = $1
+SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at, watch_mode, tag_include_regex, tag_exclude_regex, last_error, error_count FROM docker_images WHERE id = $1
 `
 
 // Images
@@ -587,6 +685,11 @@ func (q *Queries) GetImageByID(ctx context.Context, id string) (DockerImage, err
 		&i.LastPulled,
 		&i.LastChecked,
 		&i.UpdatedAt,
+		&i.WatchMode,
+		&i.TagIncludeRegex,
+		&i.TagExcludeRegex,
+		&i.LastError,
+		&i.ErrorCount,
 	)
 	return i, err
 }
@@ -609,7 +712,7 @@ func (q *Queries) GetImageIDByRepositoryTagImageID(ctx context.Context, arg GetI
 }
 
 const getImageUpdatesByImageID = `-- name: GetImageUpdatesByImageID :many
-SELECT id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, created_at, updated_at FROM docker_image_updates WHERE image_id = $1 ORDER BY created_at DESC
+SELECT id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, created_at, updated_at, current_digest, available_digest, update_kind, source FROM docker_image_updates WHERE image_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetImageUpdatesByImageID(ctx context.Context, imageID string) ([]DockerImageUpdate, error) {
@@ -631,6 +734,10 @@ func (q *Queries) GetImageUpdatesByImageID(ctx context.Context, imageID string) 
 			&i.ChangelogUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.CurrentDigest,
+			&i.AvailableDigest,
+			&i.UpdateKind,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -643,7 +750,7 @@ func (q *Queries) GetImageUpdatesByImageID(ctx context.Context, imageID string) 
 }
 
 const getImagesByIDs = `-- name: GetImagesByIDs :many
-SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at FROM docker_images WHERE id = ANY($1::text[])
+SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at, watch_mode, tag_include_regex, tag_exclude_regex, last_error, error_count FROM docker_images WHERE id = ANY($1::text[])
 `
 
 func (q *Queries) GetImagesByIDs(ctx context.Context, dollar_1 []string) ([]DockerImage, error) {
@@ -667,6 +774,11 @@ func (q *Queries) GetImagesByIDs(ctx context.Context, dollar_1 []string) ([]Dock
 			&i.LastPulled,
 			&i.LastChecked,
 			&i.UpdatedAt,
+			&i.WatchMode,
+			&i.TagIncludeRegex,
+			&i.TagExcludeRegex,
+			&i.LastError,
+			&i.ErrorCount,
 		); err != nil {
 			return nil, err
 		}
@@ -988,8 +1100,41 @@ func (q *Queries) ListDockerHostsPaginated(ctx context.Context, arg ListDockerHo
 	return items, nil
 }
 
+const listDockerRegistries = `-- name: ListDockerRegistries :many
+SELECT id, name, url, username, secret_enc, created_at, updated_at FROM docker_registries ORDER BY name ASC
+`
+
+// Registry credentials
+func (q *Queries) ListDockerRegistries(ctx context.Context) ([]DockerRegistry, error) {
+	rows, err := q.db.Query(ctx, listDockerRegistries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DockerRegistry
+	for rows.Next() {
+		var i DockerRegistry
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Url,
+			&i.Username,
+			&i.SecretEnc,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listImages = `-- name: ListImages :many
-SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at FROM docker_images
+SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at, watch_mode, tag_include_regex, tag_exclude_regex, last_error, error_count FROM docker_images
 WHERE ($1::text IS NULL OR source = $1)
 AND ($2::text IS NULL OR repository ILIKE '%' || $2 || '%' OR tag ILIKE '%' || $2 || '%')
 ORDER BY updated_at DESC
@@ -1029,6 +1174,62 @@ func (q *Queries) ListImages(ctx context.Context, arg ListImagesParams) ([]Docke
 			&i.LastPulled,
 			&i.LastChecked,
 			&i.UpdatedAt,
+			&i.WatchMode,
+			&i.TagIncludeRegex,
+			&i.TagExcludeRegex,
+			&i.LastError,
+			&i.ErrorCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImagesForVersionCheck = `-- name: ListImagesForVersionCheck :many
+SELECT id, repository, tag, image_id, digest, size_bytes, source, created_at, last_pulled, last_checked, updated_at, watch_mode, tag_include_regex, tag_exclude_regex, last_error, error_count FROM docker_images
+WHERE watch_mode != 'ignored'
+AND last_checked < $1
+ORDER BY last_checked ASC
+LIMIT $2
+`
+
+type ListImagesForVersionCheckParams struct {
+	LastChecked pgtype.Timestamp `json:"last_checked"`
+	Limit       int32            `json:"limit"`
+}
+
+// Version check (registry sweep) support
+func (q *Queries) ListImagesForVersionCheck(ctx context.Context, arg ListImagesForVersionCheckParams) ([]DockerImage, error) {
+	rows, err := q.db.Query(ctx, listImagesForVersionCheck, arg.LastChecked, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DockerImage
+	for rows.Next() {
+		var i DockerImage
+		if err := rows.Scan(
+			&i.ID,
+			&i.Repository,
+			&i.Tag,
+			&i.ImageID,
+			&i.Digest,
+			&i.SizeBytes,
+			&i.Source,
+			&i.CreatedAt,
+			&i.LastPulled,
+			&i.LastChecked,
+			&i.UpdatedAt,
+			&i.WatchMode,
+			&i.TagIncludeRegex,
+			&i.TagExcludeRegex,
+			&i.LastError,
+			&i.ErrorCount,
 		); err != nil {
 			return nil, err
 		}
@@ -1230,6 +1431,91 @@ func (q *Queries) ListVolumes(ctx context.Context, arg ListVolumesParams) ([]Doc
 	return items, nil
 }
 
+const setImageCheckError = `-- name: SetImageCheckError :exec
+UPDATE docker_images
+SET last_error = $2, error_count = error_count + 1, last_checked = $3, updated_at = $3
+WHERE id = $1
+`
+
+type SetImageCheckErrorParams struct {
+	ID          string           `json:"id"`
+	LastError   *string          `json:"last_error"`
+	LastChecked pgtype.Timestamp `json:"last_checked"`
+}
+
+func (q *Queries) SetImageCheckError(ctx context.Context, arg SetImageCheckErrorParams) error {
+	_, err := q.db.Exec(ctx, setImageCheckError, arg.ID, arg.LastError, arg.LastChecked)
+	return err
+}
+
+const setImageChecked = `-- name: SetImageChecked :exec
+UPDATE docker_images
+SET last_error = NULL, error_count = 0, last_checked = $2, updated_at = $2
+WHERE id = $1
+`
+
+type SetImageCheckedParams struct {
+	ID          string           `json:"id"`
+	LastChecked pgtype.Timestamp `json:"last_checked"`
+}
+
+func (q *Queries) SetImageChecked(ctx context.Context, arg SetImageCheckedParams) error {
+	_, err := q.db.Exec(ctx, setImageChecked, arg.ID, arg.LastChecked)
+	return err
+}
+
+const updateDockerRegistry = `-- name: UpdateDockerRegistry :exec
+UPDATE docker_registries
+SET name = $2, url = $3, username = $4, secret_enc = COALESCE($5, secret_enc), updated_at = $6
+WHERE id = $1
+`
+
+type UpdateDockerRegistryParams struct {
+	ID        string           `json:"id"`
+	Name      string           `json:"name"`
+	Url       string           `json:"url"`
+	Username  *string          `json:"username"`
+	SecretEnc *string          `json:"secret_enc"`
+	UpdatedAt pgtype.Timestamp `json:"updated_at"`
+}
+
+func (q *Queries) UpdateDockerRegistry(ctx context.Context, arg UpdateDockerRegistryParams) error {
+	_, err := q.db.Exec(ctx, updateDockerRegistry,
+		arg.ID,
+		arg.Name,
+		arg.Url,
+		arg.Username,
+		arg.SecretEnc,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const updateImageWatchSettings = `-- name: UpdateImageWatchSettings :exec
+UPDATE docker_images
+SET watch_mode = $2, tag_include_regex = $3, tag_exclude_regex = $4, updated_at = $5
+WHERE id = $1
+`
+
+type UpdateImageWatchSettingsParams struct {
+	ID              string           `json:"id"`
+	WatchMode       string           `json:"watch_mode"`
+	TagIncludeRegex *string          `json:"tag_include_regex"`
+	TagExcludeRegex *string          `json:"tag_exclude_regex"`
+	UpdatedAt       pgtype.Timestamp `json:"updated_at"`
+}
+
+func (q *Queries) UpdateImageWatchSettings(ctx context.Context, arg UpdateImageWatchSettingsParams) error {
+	_, err := q.db.Exec(ctx, updateImageWatchSettings,
+		arg.ID,
+		arg.WatchMode,
+		arg.TagIncludeRegex,
+		arg.TagExcludeRegex,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const upsertDockerContainer = `-- name: UpsertDockerContainer :exec
 INSERT INTO docker_containers (id, host_id, container_id, name, image_id, image_name, image_tag, status, state, ports, labels, created_at, started_at, updated_at, last_checked)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
@@ -1329,11 +1615,15 @@ func (q *Queries) UpsertDockerImage(ctx context.Context, arg UpsertDockerImagePa
 }
 
 const upsertDockerImageUpdate = `-- name: UpsertDockerImageUpdate :exec
-INSERT INTO docker_image_updates (id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO docker_image_updates (id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, current_digest, available_digest, update_kind, source, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (image_id, available_tag) DO UPDATE SET
   severity = EXCLUDED.severity,
   changelog_url = EXCLUDED.changelog_url,
+  current_digest = COALESCE(EXCLUDED.current_digest, docker_image_updates.current_digest),
+  available_digest = COALESCE(EXCLUDED.available_digest, docker_image_updates.available_digest),
+  update_kind = COALESCE(EXCLUDED.update_kind, docker_image_updates.update_kind),
+  source = EXCLUDED.source,
   updated_at = EXCLUDED.updated_at
 `
 
@@ -1345,6 +1635,10 @@ type UpsertDockerImageUpdateParams struct {
 	IsSecurityUpdate bool             `json:"is_security_update"`
 	Severity         *string          `json:"severity"`
 	ChangelogUrl     *string          `json:"changelog_url"`
+	CurrentDigest    *string          `json:"current_digest"`
+	AvailableDigest  *string          `json:"available_digest"`
+	UpdateKind       *string          `json:"update_kind"`
+	Source           string           `json:"source"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
 }
@@ -1358,6 +1652,10 @@ func (q *Queries) UpsertDockerImageUpdate(ctx context.Context, arg UpsertDockerI
 		arg.IsSecurityUpdate,
 		arg.Severity,
 		arg.ChangelogUrl,
+		arg.CurrentDigest,
+		arg.AvailableDigest,
+		arg.UpdateKind,
+		arg.Source,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)

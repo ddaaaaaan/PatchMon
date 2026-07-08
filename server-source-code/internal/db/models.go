@@ -191,17 +191,22 @@ type DockerContainer struct {
 }
 
 type DockerImage struct {
-	ID          string           `json:"id"`
-	Repository  string           `json:"repository"`
-	Tag         string           `json:"tag"`
-	ImageID     string           `json:"image_id"`
-	Digest      *string          `json:"digest"`
-	SizeBytes   *int64           `json:"size_bytes"`
-	Source      string           `json:"source"`
-	CreatedAt   pgtype.Timestamp `json:"created_at"`
-	LastPulled  pgtype.Timestamp `json:"last_pulled"`
-	LastChecked pgtype.Timestamp `json:"last_checked"`
-	UpdatedAt   pgtype.Timestamp `json:"updated_at"`
+	ID              string           `json:"id"`
+	Repository      string           `json:"repository"`
+	Tag             string           `json:"tag"`
+	ImageID         string           `json:"image_id"`
+	Digest          *string          `json:"digest"`
+	SizeBytes       *int64           `json:"size_bytes"`
+	Source          string           `json:"source"`
+	CreatedAt       pgtype.Timestamp `json:"created_at"`
+	LastPulled      pgtype.Timestamp `json:"last_pulled"`
+	LastChecked     pgtype.Timestamp `json:"last_checked"`
+	UpdatedAt       pgtype.Timestamp `json:"updated_at"`
+	WatchMode       string           `json:"watch_mode"`
+	TagIncludeRegex *string          `json:"tag_include_regex"`
+	TagExcludeRegex *string          `json:"tag_exclude_regex"`
+	LastError       *string          `json:"last_error"`
+	ErrorCount      int32            `json:"error_count"`
 }
 
 type DockerImageUpdate struct {
@@ -214,6 +219,10 @@ type DockerImageUpdate struct {
 	ChangelogUrl     *string          `json:"changelog_url"`
 	CreatedAt        pgtype.Timestamp `json:"created_at"`
 	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+	CurrentDigest    *string          `json:"current_digest"`
+	AvailableDigest  *string          `json:"available_digest"`
+	UpdateKind       *string          `json:"update_kind"`
+	Source           string           `json:"source"`
 }
 
 type DockerNetwork struct {
@@ -234,6 +243,16 @@ type DockerNetwork struct {
 	CreatedAt      pgtype.Timestamp `json:"created_at"`
 	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
 	LastChecked    pgtype.Timestamp `json:"last_checked"`
+}
+
+type DockerRegistry struct {
+	ID        string           `json:"id"`
+	Name      string           `json:"name"`
+	Url       string           `json:"url"`
+	Username  *string          `json:"username"`
+	SecretEnc *string          `json:"secret_enc"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+	UpdatedAt pgtype.Timestamp `json:"updated_at"`
 }
 
 type DockerVolume struct {

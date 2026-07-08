@@ -415,6 +415,11 @@ CREATE TABLE IF NOT EXISTS docker_images (
     last_pulled TIMESTAMP(3),
     last_checked TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(3) NOT NULL,
+    watch_mode TEXT NOT NULL DEFAULT 'auto',
+    tag_include_regex TEXT,
+    tag_exclude_regex TEXT,
+    last_error TEXT,
+    error_count INTEGER NOT NULL DEFAULT 0,
     UNIQUE(repository, tag, image_id)
 );
 
@@ -449,7 +454,23 @@ CREATE TABLE IF NOT EXISTS docker_image_updates (
     changelog_url TEXT,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(3) NOT NULL,
+    current_digest TEXT,
+    available_digest TEXT,
+    update_kind TEXT,
+    source TEXT NOT NULL DEFAULT 'agent',
     UNIQUE(image_id, available_tag)
+);
+
+-- docker_registries
+CREATE TABLE IF NOT EXISTS docker_registries (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    username TEXT,
+    secret_enc TEXT,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(url)
 );
 
 -- docker_volumes

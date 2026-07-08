@@ -248,9 +248,62 @@ ON CONFLICT (host_id, network_id) DO UPDATE SET
   last_checked = EXCLUDED.last_checked;
 
 -- name: UpsertDockerImageUpdate :exec
-INSERT INTO docker_image_updates (id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO docker_image_updates (id, image_id, current_tag, available_tag, is_security_update, severity, changelog_url, current_digest, available_digest, update_kind, source, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (image_id, available_tag) DO UPDATE SET
   severity = EXCLUDED.severity,
   changelog_url = EXCLUDED.changelog_url,
+  current_digest = COALESCE(EXCLUDED.current_digest, docker_image_updates.current_digest),
+  available_digest = COALESCE(EXCLUDED.available_digest, docker_image_updates.available_digest),
+  update_kind = COALESCE(EXCLUDED.update_kind, docker_image_updates.update_kind),
+  source = EXCLUDED.source,
   updated_at = EXCLUDED.updated_at;
+
+-- name: DeleteImageUpdatesByImageIDAndSource :exec
+DELETE FROM docker_image_updates WHERE image_id = $1 AND source = $2;
+
+-- Version check (registry sweep) support
+-- name: ListImagesForVersionCheck :many
+SELECT * FROM docker_images
+WHERE watch_mode != 'ignored'
+AND last_checked < $1
+ORDER BY last_checked ASC
+LIMIT $2;
+
+-- name: SetImageCheckError :exec
+UPDATE docker_images
+SET last_error = $2, error_count = error_count + 1, last_checked = $3, updated_at = $3
+WHERE id = $1;
+
+-- name: SetImageChecked :exec
+UPDATE docker_images
+SET last_error = NULL, error_count = 0, last_checked = $2, updated_at = $2
+WHERE id = $1;
+
+-- name: UpdateImageWatchSettings :exec
+UPDATE docker_images
+SET watch_mode = $2, tag_include_regex = $3, tag_exclude_regex = $4, updated_at = $5
+WHERE id = $1;
+
+-- Registry credentials
+-- name: ListDockerRegistries :many
+SELECT * FROM docker_registries ORDER BY name ASC;
+
+-- name: GetDockerRegistryByID :one
+SELECT * FROM docker_registries WHERE id = $1;
+
+-- name: GetDockerRegistryByURL :one
+SELECT * FROM docker_registries WHERE url = $1;
+
+-- name: CreateDockerRegistry :one
+INSERT INTO docker_registries (id, name, url, username, secret_enc, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
+RETURNING *;
+
+-- name: UpdateDockerRegistry :exec
+UPDATE docker_registries
+SET name = $2, url = $3, username = $4, secret_enc = COALESCE($5, secret_enc), updated_at = $6
+WHERE id = $1;
+
+-- name: DeleteDockerRegistry :exec
+DELETE FROM docker_registries WHERE id = $1;
