@@ -24,17 +24,22 @@ type DockerContainer struct {
 
 // DockerImage matches docker_images table.
 type DockerImage struct {
-	ID          string     `db:"id" json:"id"`
-	Repository  string     `db:"repository" json:"repository"`
-	Tag         string     `db:"tag" json:"tag"`
-	ImageID     string     `db:"image_id" json:"image_id"`
-	Digest      *string    `db:"digest" json:"digest"`
-	SizeBytes   *int64     `db:"size_bytes" json:"size_bytes"`
-	Source      string     `db:"source" json:"source"`
-	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
-	LastPulled  *time.Time `db:"last_pulled" json:"last_pulled"`
-	LastChecked time.Time  `db:"last_checked" json:"last_checked"`
-	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
+	ID              string     `db:"id" json:"id"`
+	Repository      string     `db:"repository" json:"repository"`
+	Tag             string     `db:"tag" json:"tag"`
+	ImageID         string     `db:"image_id" json:"image_id"`
+	Digest          *string    `db:"digest" json:"digest"`
+	SizeBytes       *int64     `db:"size_bytes" json:"size_bytes"`
+	Source          string     `db:"source" json:"source"`
+	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
+	LastPulled      *time.Time `db:"last_pulled" json:"last_pulled"`
+	LastChecked     time.Time  `db:"last_checked" json:"last_checked"`
+	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
+	WatchMode       string     `db:"watch_mode" json:"watch_mode"`
+	TagIncludeRegex *string    `db:"tag_include_regex" json:"tag_include_regex"`
+	TagExcludeRegex *string    `db:"tag_exclude_regex" json:"tag_exclude_regex"`
+	LastError       *string    `db:"last_error" json:"last_error"`
+	ErrorCount      int        `db:"error_count" json:"error_count"`
 }
 
 // DockerImageUpdate matches docker_image_updates table.
@@ -48,6 +53,10 @@ type DockerImageUpdate struct {
 	ChangelogURL     *string   `db:"changelog_url" json:"changelog_url"`
 	CreatedAt        time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt        time.Time `db:"updated_at" json:"updated_at"`
+	CurrentDigest    *string   `db:"current_digest" json:"current_digest"`
+	AvailableDigest  *string   `db:"available_digest" json:"available_digest"`
+	UpdateKind       *string   `db:"update_kind" json:"update_kind"`
+	Source           string    `db:"source" json:"source"`
 }
 
 // DockerVolume matches docker_volumes table.

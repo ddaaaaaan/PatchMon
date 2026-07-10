@@ -61,6 +61,17 @@ func (q *Queries) CountDockerHosts(ctx context.Context) (int32, error) {
 	return column_1, err
 }
 
+const countImageUpdates = `-- name: CountImageUpdates :one
+SELECT COUNT(*)::int FROM docker_image_updates
+`
+
+func (q *Queries) CountImageUpdates(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countImageUpdates)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countImages = `-- name: CountImages :one
 SELECT COUNT(*)::int FROM docker_images
 WHERE ($1::text IS NULL OR source = $1)
@@ -643,6 +654,26 @@ func (q *Queries) GetDockerRegistryByURL(ctx context.Context, url string) (Docke
 	return i, err
 }
 
+const getDockerUpdatesSummary = `-- name: GetDockerUpdatesSummary :one
+SELECT
+    (SELECT COUNT(*)::int FROM docker_images),
+    (SELECT COUNT(DISTINCT image_id)::int FROM docker_image_updates),
+    (SELECT COUNT(*)::int FROM docker_images WHERE last_error IS NOT NULL)
+`
+
+type GetDockerUpdatesSummaryRow struct {
+	Column1 int32 `json:"column_1"`
+	Column2 int32 `json:"column_2"`
+	Column3 int32 `json:"column_3"`
+}
+
+func (q *Queries) GetDockerUpdatesSummary(ctx context.Context) (GetDockerUpdatesSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getDockerUpdatesSummary)
+	var i GetDockerUpdatesSummaryRow
+	err := row.Scan(&i.Column1, &i.Column2, &i.Column3)
+	return i, err
+}
+
 const getHostDockerStats = `-- name: GetHostDockerStats :one
 SELECT
     COUNT(*)::int,
@@ -739,6 +770,38 @@ func (q *Queries) GetImageUpdatesByImageID(ctx context.Context, imageID string) 
 			&i.UpdateKind,
 			&i.Source,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getImageUpdatesSummaryByImageIDs = `-- name: GetImageUpdatesSummaryByImageIDs :many
+SELECT image_id, available_tag, update_kind
+FROM docker_image_updates
+WHERE image_id = ANY($1::text[])
+`
+
+type GetImageUpdatesSummaryByImageIDsRow struct {
+	ImageID      string  `json:"image_id"`
+	AvailableTag string  `json:"available_tag"`
+	UpdateKind   *string `json:"update_kind"`
+}
+
+func (q *Queries) GetImageUpdatesSummaryByImageIDs(ctx context.Context, dollar_1 []string) ([]GetImageUpdatesSummaryByImageIDsRow, error) {
+	rows, err := q.db.Query(ctx, getImageUpdatesSummaryByImageIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetImageUpdatesSummaryByImageIDsRow
+	for rows.Next() {
+		var i GetImageUpdatesSummaryByImageIDsRow
+		if err := rows.Scan(&i.ImageID, &i.AvailableTag, &i.UpdateKind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1122,6 +1185,73 @@ func (q *Queries) ListDockerRegistries(ctx context.Context) ([]DockerRegistry, e
 			&i.SecretEnc,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listImageUpdatesPaginated = `-- name: ListImageUpdatesPaginated :many
+SELECT u.id, u.image_id, u.current_tag, u.available_tag, u.is_security_update, u.severity, u.changelog_url, u.created_at, u.updated_at, u.current_digest, u.available_digest, u.update_kind, u.source, i.repository AS image_repository, i.source AS image_source
+FROM docker_image_updates u
+JOIN docker_images i ON i.id = u.image_id
+ORDER BY u.updated_at DESC
+LIMIT $1 OFFSET $2
+`
+
+type ListImageUpdatesPaginatedParams struct {
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
+}
+
+type ListImageUpdatesPaginatedRow struct {
+	ID               string           `json:"id"`
+	ImageID          string           `json:"image_id"`
+	CurrentTag       string           `json:"current_tag"`
+	AvailableTag     string           `json:"available_tag"`
+	IsSecurityUpdate bool             `json:"is_security_update"`
+	Severity         *string          `json:"severity"`
+	ChangelogUrl     *string          `json:"changelog_url"`
+	CreatedAt        pgtype.Timestamp `json:"created_at"`
+	UpdatedAt        pgtype.Timestamp `json:"updated_at"`
+	CurrentDigest    *string          `json:"current_digest"`
+	AvailableDigest  *string          `json:"available_digest"`
+	UpdateKind       *string          `json:"update_kind"`
+	Source           string           `json:"source"`
+	ImageRepository  string           `json:"image_repository"`
+	ImageSource      string           `json:"image_source"`
+}
+
+func (q *Queries) ListImageUpdatesPaginated(ctx context.Context, arg ListImageUpdatesPaginatedParams) ([]ListImageUpdatesPaginatedRow, error) {
+	rows, err := q.db.Query(ctx, listImageUpdatesPaginated, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListImageUpdatesPaginatedRow
+	for rows.Next() {
+		var i ListImageUpdatesPaginatedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ImageID,
+			&i.CurrentTag,
+			&i.AvailableTag,
+			&i.IsSecurityUpdate,
+			&i.Severity,
+			&i.ChangelogUrl,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CurrentDigest,
+			&i.AvailableDigest,
+			&i.UpdateKind,
+			&i.Source,
+			&i.ImageRepository,
+			&i.ImageSource,
 		); err != nil {
 			return nil, err
 		}

@@ -172,19 +172,23 @@ func (h *DockerHandler) ListImages(w http.ResponseWriter, r *http.Request) {
 	imgResp := make([]map[string]interface{}, len(images))
 	for i, img := range images {
 		imgResp[i] = map[string]interface{}{
-			"id":           img.ID,
-			"repository":   img.Repository,
-			"tag":          img.Tag,
-			"image_id":     img.ImageID,
-			"digest":       img.Digest,
-			"size_bytes":   img.SizeBytes,
-			"source":       img.Source,
-			"created_at":   img.CreatedAt,
-			"last_pulled":  img.LastPulled,
-			"last_checked": img.LastChecked,
-			"updated_at":   img.UpdatedAt,
-			"hasUpdates":   img.HasUpdates,
-			"_count":       map[string]interface{}{"docker_containers": img.CountContainers},
+			"id":            img.ID,
+			"repository":    img.Repository,
+			"tag":           img.Tag,
+			"image_id":      img.ImageID,
+			"digest":        img.Digest,
+			"size_bytes":    img.SizeBytes,
+			"source":        img.Source,
+			"created_at":    img.CreatedAt,
+			"last_pulled":   img.LastPulled,
+			"last_checked":  img.LastChecked,
+			"updated_at":    img.UpdatedAt,
+			"hasUpdates":    img.HasUpdates,
+			"update_kind":   img.UpdateKind,
+			"available_tag": img.AvailableTag,
+			"watch_mode":    img.WatchMode,
+			"last_error":    img.LastError,
+			"_count":        map[string]interface{}{"docker_containers": img.CountContainers},
 		}
 	}
 	JSON(w, http.StatusOK, map[string]interface{}{

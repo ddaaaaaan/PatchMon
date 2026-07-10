@@ -136,6 +136,7 @@ func (h *AutomationHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		queue.QueueHostStatus,
 		queue.QueueComplianceScanCleanup,
 		queue.QueueSSGUpdateCheck,
+		queue.QueueDockerRegistryCheck,
 	}
 
 	stats := make(map[string]QueueStats)
@@ -177,6 +178,7 @@ func (h *AutomationHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		{"Compliance Scan Cleanup", queue.QueueComplianceScanCleanup, "Automatically terminates compliance scans running over 3 hours", "Daily at 1 AM"},
 		{"Patch Run Cleanup", queue.QueuePatchRunCleanup, "Automatically cancels patch runs stuck in running state for over 30 minutes", "Daily at 12:30 AM"},
 		{"SSG Content Update Check", queue.QueueSSGUpdateCheck, "Checks for outdated SSG compliance content on hosts and queues upgrades", "Daily at 5 AM"},
+		{"Docker Registry Version Check", queue.QueueDockerRegistryCheck, "Checks running container images against their registries for newer versions", "Every 6 hours"},
 	}
 
 	automations := make([]map[string]interface{}, 0, len(automationDefs))

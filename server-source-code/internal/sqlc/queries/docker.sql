@@ -262,6 +262,27 @@ ON CONFLICT (image_id, available_tag) DO UPDATE SET
 -- name: DeleteImageUpdatesByImageIDAndSource :exec
 DELETE FROM docker_image_updates WHERE image_id = $1 AND source = $2;
 
+-- name: ListImageUpdatesPaginated :many
+SELECT u.*, i.repository AS image_repository, i.source AS image_source
+FROM docker_image_updates u
+JOIN docker_images i ON i.id = u.image_id
+ORDER BY u.updated_at DESC
+LIMIT $1 OFFSET $2;
+
+-- name: CountImageUpdates :one
+SELECT COUNT(*)::int FROM docker_image_updates;
+
+-- name: GetDockerUpdatesSummary :one
+SELECT
+    (SELECT COUNT(*)::int FROM docker_images),
+    (SELECT COUNT(DISTINCT image_id)::int FROM docker_image_updates),
+    (SELECT COUNT(*)::int FROM docker_images WHERE last_error IS NOT NULL);
+
+-- name: GetImageUpdatesSummaryByImageIDs :many
+SELECT image_id, available_tag, update_kind
+FROM docker_image_updates
+WHERE image_id = ANY($1::text[]);
+
 -- Version check (registry sweep) support
 -- name: ListImagesForVersionCheck :many
 SELECT * FROM docker_images

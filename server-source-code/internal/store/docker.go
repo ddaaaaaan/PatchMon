@@ -267,6 +267,28 @@ type ImageWithCounts struct {
 	CountContainers int  `json:"-"`
 	HasUpdates      bool `json:"hasUpdates"`
 	CountUpdates    int  `json:"-"`
+	// UpdateKind is the most significant available update kind
+	// (major > minor > patch > digest), for the badge column.
+	UpdateKind   *string `json:"update_kind,omitempty"`
+	AvailableTag *string `json:"available_tag,omitempty"`
+}
+
+// updateKindRank orders update kinds by significance for badge display.
+func updateKindRank(kind *string) int {
+	if kind == nil {
+		return 0
+	}
+	switch *kind {
+	case "major":
+		return 4
+	case "minor":
+		return 3
+	case "patch":
+		return 2
+	case "digest":
+		return 1
+	}
+	return 0
 }
 
 // ListImages returns images with container count and hasUpdates.
@@ -323,6 +345,20 @@ func (s *DockerStore) ListImages(ctx context.Context, params ImageListParams) ([
 		updateCount[r.ImageID] = int(r.Cnt)
 	}
 
+	// Most significant update per image, for the badge column.
+	type bestUpdate struct {
+		kind *string
+		tag  string
+	}
+	best := make(map[string]bestUpdate)
+	summaryRows, _ := d.Queries.GetImageUpdatesSummaryByImageIDs(ctx, ids)
+	for _, r := range summaryRows {
+		cur, ok := best[r.ImageID]
+		if !ok || updateKindRank(r.UpdateKind) > updateKindRank(cur.kind) {
+			best[r.ImageID] = bestUpdate{kind: r.UpdateKind, tag: r.AvailableTag}
+		}
+	}
+
 	out := make([]ImageWithCounts, len(images))
 	for i := range images {
 		out[i] = ImageWithCounts{
@@ -330,6 +366,11 @@ func (s *DockerStore) ListImages(ctx context.Context, params ImageListParams) ([
 			CountContainers: containerCount[images[i].ID],
 			HasUpdates:      updateCount[images[i].ID] > 0,
 			CountUpdates:    updateCount[images[i].ID],
+		}
+		if b, ok := best[images[i].ID]; ok {
+			out[i].UpdateKind = b.kind
+			tag := b.tag
+			out[i].AvailableTag = &tag
 		}
 	}
 	return out, int(total), nil

@@ -310,17 +310,22 @@ func dbDockerContainerToModel(d db.DockerContainer) models.DockerContainer {
 
 func dbDockerImageToModel(d db.DockerImage) models.DockerImage {
 	return models.DockerImage{
-		ID:          d.ID,
-		Repository:  d.Repository,
-		Tag:         d.Tag,
-		ImageID:     d.ImageID,
-		Digest:      d.Digest,
-		SizeBytes:   d.SizeBytes,
-		Source:      d.Source,
-		CreatedAt:   pgTime(d.CreatedAt),
-		LastPulled:  pgTimePtr(d.LastPulled),
-		LastChecked: pgTime(d.LastChecked),
-		UpdatedAt:   pgTime(d.UpdatedAt),
+		ID:              d.ID,
+		Repository:      d.Repository,
+		Tag:             d.Tag,
+		ImageID:         d.ImageID,
+		Digest:          d.Digest,
+		SizeBytes:       d.SizeBytes,
+		Source:          d.Source,
+		CreatedAt:       pgTime(d.CreatedAt),
+		LastPulled:      pgTimePtr(d.LastPulled),
+		LastChecked:     pgTime(d.LastChecked),
+		UpdatedAt:       pgTime(d.UpdatedAt),
+		WatchMode:       d.WatchMode,
+		TagIncludeRegex: d.TagIncludeRegex,
+		TagExcludeRegex: d.TagExcludeRegex,
+		LastError:       d.LastError,
+		ErrorCount:      int(d.ErrorCount),
 	}
 }
 
@@ -335,6 +340,10 @@ func dbDockerImageUpdateToModel(d db.DockerImageUpdate) models.DockerImageUpdate
 		ChangelogURL:     d.ChangelogUrl,
 		CreatedAt:        pgTime(d.CreatedAt),
 		UpdatedAt:        pgTime(d.UpdatedAt),
+		CurrentDigest:    d.CurrentDigest,
+		AvailableDigest:  d.AvailableDigest,
+		UpdateKind:       d.UpdateKind,
+		Source:           d.Source,
 	}
 }
 
