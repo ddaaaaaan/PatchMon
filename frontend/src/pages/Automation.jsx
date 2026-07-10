@@ -66,6 +66,8 @@ const Automation = () => {
 		if (queue?.includes("orphaned-repo")) return "orphaned-repos";
 		if (queue?.includes("orphaned-package")) return "orphaned-packages";
 		if (queue?.includes("docker-inventory")) return "docker-inventory";
+		if (queue?.includes("docker-registry-check"))
+			return "docker-registry-check";
 		if (queue?.includes("agent-commands")) return "agent-collection";
 		if (queue?.includes("system-statistics")) return "system-statistics";
 		if (queue?.includes("alert-cleanup")) return "alert-cleanup";
@@ -396,6 +398,8 @@ const Automation = () => {
 				endpoint = "/automation/trigger/orphaned-package-cleanup";
 			} else if (jobType === "docker-inventory") {
 				endpoint = "/automation/trigger/docker-inventory-cleanup";
+			} else if (jobType === "docker-registry-check") {
+				endpoint = "/automation/trigger/docker-registry-check";
 			} else if (jobType === "agent-collection") {
 				endpoint = "/automation/trigger/agent-collection";
 			} else if (jobType === "system-statistics") {

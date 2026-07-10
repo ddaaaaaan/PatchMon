@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
+import { DockerRegistrySettings } from "../../components/docker/DockerRegistrySettings";
 import api, { dashboardAPI, formatDate, settingsAPI } from "../../utils/api";
 
 // Checkmk CSV export: format per https://docs.checkmk.com/latest/en/hosts_setup.html#import
@@ -1677,6 +1678,9 @@ const Integrations = () => {
 									</div>
 								</div>
 							</div>
+
+							{/* Image version check + registry credentials */}
+							<DockerRegistrySettings />
 						</div>
 					)}
 

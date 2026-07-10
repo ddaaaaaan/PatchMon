@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	ArrowLeft,
@@ -9,11 +9,14 @@ import {
 	Server,
 	Shield,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ImageUpdateBadge } from "../../components/docker/ImageUpdateBadge";
 import api, { formatRelativeTime } from "../../utils/api";
 
 const ImageDetail = () => {
 	const { id } = useParams();
+	const queryClient = useQueryClient();
 
 	const { data, isLoading, error } = useQuery({
 		queryKey: ["docker", "image", id],
@@ -28,6 +31,52 @@ const ImageDetail = () => {
 	const hosts = data?.hosts || [];
 	const containers = image?.docker_containers || [];
 	const updates = image?.docker_image_updates || [];
+
+	// Watch settings form, seeded from the image once loaded.
+	const [watchForm, setWatchForm] = useState({
+		watch_mode: "auto",
+		tag_include_regex: "",
+		tag_exclude_regex: "",
+	});
+	const [watchMessage, setWatchMessage] = useState("");
+	useEffect(() => {
+		if (image) {
+			setWatchForm({
+				watch_mode: image.watch_mode || "auto",
+				tag_include_regex: image.tag_include_regex || "",
+				tag_exclude_regex: image.tag_exclude_regex || "",
+			});
+		}
+	}, [image]);
+
+	const watchMutation = useMutation({
+		mutationFn: (body) => api.patch(`/docker/images/${id}/watch`, body),
+		onSuccess: () => {
+			setWatchMessage("Watch settings saved");
+			setTimeout(() => setWatchMessage(""), 4000);
+			queryClient.invalidateQueries({ queryKey: ["docker", "image", id] });
+		},
+		onError: (err) => {
+			setWatchMessage(
+				err.response?.data?.error || "Failed to save watch settings",
+			);
+			setTimeout(() => setWatchMessage(""), 6000);
+		},
+	});
+
+	const checkMutation = useMutation({
+		mutationFn: () => api.post("/docker/updates/check"),
+		onSuccess: () => {
+			setWatchMessage("Registry check queued - results within a few minutes");
+			setTimeout(() => setWatchMessage(""), 6000);
+		},
+		onError: (err) => {
+			setWatchMessage(
+				err.response?.data?.error || "Failed to queue registry check",
+			);
+			setTimeout(() => setWatchMessage(""), 6000);
+		},
+	});
 
 	if (isLoading) {
 		return (
@@ -165,60 +214,63 @@ const ImageDetail = () => {
 								Updates Available
 							</h3>
 							<div className="mt-2 space-y-3">
-								{updates.map((update) => {
-									let digestInfo = null;
-									try {
-										if (update.changelog_url) {
-											digestInfo = JSON.parse(update.changelog_url);
-										}
-									} catch (_e) {
-										// Ignore parse errors
-									}
-
-									return (
-										<div
-											key={update.id}
-											className="bg-white dark:bg-secondary-800 rounded-lg p-3 border border-yellow-200 dark:border-yellow-700"
-										>
-											<div className="flex items-center justify-between mb-2">
-												<div className="flex items-center gap-2">
-													{update.is_security_update && (
-														<Shield className="h-4 w-4 text-red-500" />
-													)}
-													<span className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
-														New version available:{" "}
-														<span className="font-semibold">
-															{update.available_tag}
-														</span>
-													</span>
-												</div>
+								{updates.map((update) => (
+									<div
+										key={update.id}
+										className="bg-white dark:bg-secondary-800 rounded-lg p-3 border border-yellow-200 dark:border-yellow-700"
+									>
+										<div className="flex items-center justify-between mb-2">
+											<div className="flex items-center gap-2">
 												{update.is_security_update && (
-													<span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-														Security
-													</span>
+													<Shield className="h-4 w-4 text-red-500" />
 												)}
+												<span className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+													{update.update_kind === "digest" ? (
+														<>
+															New content for tag{" "}
+															<span className="font-semibold">
+																{update.available_tag}
+															</span>
+														</>
+													) : (
+														<>
+															New version available:{" "}
+															<span className="font-semibold">
+																{update.current_tag} → {update.available_tag}
+															</span>
+														</>
+													)}
+												</span>
+												<ImageUpdateBadge
+													updateKind={update.update_kind}
+													hasUpdates={true}
+												/>
 											</div>
-											{digestInfo &&
-												digestInfo.method === "digest_comparison" && (
-													<div className="mt-2 pt-2 border-t border-yellow-200 dark:border-yellow-700">
-														<p className="text-xs text-secondary-600 dark:text-white mb-1">
-															Detected via digest comparison:
-														</p>
-														<div className="font-mono text-xs space-y-1">
-															<div className="text-red-600 dark:text-red-400">
-																<span className="font-bold">- Current: </span>
-																{digestInfo.current_digest}
-															</div>
-															<div className="text-green-600 dark:text-green-400">
-																<span className="font-bold">+ Available: </span>
-																{digestInfo.available_digest}
-															</div>
-														</div>
-													</div>
-												)}
+											{update.is_security_update && (
+												<span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+													Security
+												</span>
+											)}
 										</div>
-									);
-								})}
+										{(update.current_digest || update.available_digest) && (
+											<div className="mt-2 pt-2 border-t border-yellow-200 dark:border-yellow-700">
+												<p className="text-xs text-secondary-600 dark:text-white mb-1">
+													Digest comparison:
+												</p>
+												<div className="font-mono text-xs space-y-1 break-all">
+													<div className="text-red-600 dark:text-red-400">
+														<span className="font-bold">- Current: </span>
+														{update.current_digest || "unknown"}
+													</div>
+													<div className="text-green-600 dark:text-green-400">
+														<span className="font-bold">+ Available: </span>
+														{update.available_digest || "unknown"}
+													</div>
+												</div>
+											</div>
+										)}
+									</div>
+								))}
 							</div>
 						</div>
 					</div>
@@ -295,6 +347,121 @@ const ImageDetail = () => {
 									{image.digest}
 								</dd>
 							</div>
+						)}
+					</div>
+				</div>
+			</div>
+
+			{/* Version Check Settings */}
+			<div className="card">
+				<div className="px-6 py-5 border-b border-secondary-200 dark:border-secondary-700 flex items-center justify-between">
+					<h3 className="text-lg leading-6 font-medium text-secondary-900 dark:text-white">
+						Version Check
+					</h3>
+					<button
+						type="button"
+						onClick={() => checkMutation.mutate()}
+						disabled={checkMutation.isPending}
+						className="btn-outline flex items-center gap-2 text-sm"
+					>
+						<RefreshCw
+							className={`h-4 w-4 ${checkMutation.isPending ? "animate-spin" : ""}`}
+						/>
+						Check now
+					</button>
+				</div>
+				<div className="px-6 py-5 space-y-4">
+					{image.last_error && (
+						<div className="bg-secondary-50 dark:bg-secondary-900 border border-secondary-200 dark:border-secondary-700 rounded-lg p-3 text-sm text-secondary-700 dark:text-secondary-300">
+							Last check failed:{" "}
+							<span className="font-mono">{image.last_error}</span>
+							{image.last_error === "auth" && (
+								<>
+									{" "}
+									— add registry credentials in Settings → Integrations →
+									Docker.
+								</>
+							)}
+						</div>
+					)}
+					<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+						<div>
+							<label
+								htmlFor="watch-mode"
+								className="block text-sm font-medium text-secondary-500 dark:text-white mb-1"
+							>
+								Watch mode
+							</label>
+							<select
+								id="watch-mode"
+								value={watchForm.watch_mode}
+								onChange={(e) =>
+									setWatchForm({ ...watchForm, watch_mode: e.target.value })
+								}
+								className="block w-full pl-3 pr-10 py-2 text-sm border-secondary-300 dark:border-secondary-600 rounded-md bg-white dark:bg-secondary-700 text-secondary-900 dark:text-white"
+							>
+								<option value="auto">Auto (by tag shape)</option>
+								<option value="tag">Tag (newer versions)</option>
+								<option value="digest">Digest (same tag, new content)</option>
+								<option value="ignored">Ignored (skip checks)</option>
+							</select>
+						</div>
+						<div>
+							<label
+								htmlFor="tag-include"
+								className="block text-sm font-medium text-secondary-500 dark:text-white mb-1"
+							>
+								Tag include regex
+							</label>
+							<input
+								id="tag-include"
+								type="text"
+								placeholder="e.g. ^1\."
+								value={watchForm.tag_include_regex}
+								onChange={(e) =>
+									setWatchForm({
+										...watchForm,
+										tag_include_regex: e.target.value,
+									})
+								}
+								className="block w-full px-3 py-2 text-sm font-mono border-secondary-300 dark:border-secondary-600 rounded-md bg-white dark:bg-secondary-700 text-secondary-900 dark:text-white"
+							/>
+						</div>
+						<div>
+							<label
+								htmlFor="tag-exclude"
+								className="block text-sm font-medium text-secondary-500 dark:text-white mb-1"
+							>
+								Tag exclude regex
+							</label>
+							<input
+								id="tag-exclude"
+								type="text"
+								placeholder="e.g. -rc"
+								value={watchForm.tag_exclude_regex}
+								onChange={(e) =>
+									setWatchForm({
+										...watchForm,
+										tag_exclude_regex: e.target.value,
+									})
+								}
+								className="block w-full px-3 py-2 text-sm font-mono border-secondary-300 dark:border-secondary-600 rounded-md bg-white dark:bg-secondary-700 text-secondary-900 dark:text-white"
+							/>
+						</div>
+					</div>
+					<div className="flex items-center gap-3">
+						<button
+							type="button"
+							onClick={() => watchMutation.mutate(watchForm)}
+							disabled={watchMutation.isPending}
+							className="btn-primary text-sm"
+						>
+							Save watch settings
+						</button>
+						{watchMessage && (
+							<span className="text-sm text-secondary-600 dark:text-secondary-300">
+								{watchMessage}
+							</span>
 						)}
 					</div>
 				</div>
