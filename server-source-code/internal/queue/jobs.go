@@ -56,6 +56,8 @@ const (
 	QueuePatchRunCleanup         = "patch-run-cleanup"
 	TypeMetricsSend              = "metrics-send"
 	QueueMetricsSend             = "metrics-send"
+	TypeDockerRegistryCheck      = "docker-registry-check"
+	QueueDockerRegistryCheck     = "docker-registry-check"
 )
 
 // RunScanPayload is the payload for run_scan job.
@@ -263,6 +265,15 @@ func NewDockerInvCleanupTask(host string) (*asynq.Task, error) {
 		return nil, err
 	}
 	return asynq.NewTask(TypeDockerInvCleanup, payload, asynq.Queue(QueueDockerInvCleanup), asynq.MaxRetry(2), asynq.Retention(AutomationRetention)), nil
+}
+
+// NewDockerRegistryCheckTask creates a docker-registry-check task.
+func NewDockerRegistryCheckTask(host string) (*asynq.Task, error) {
+	payload, err := json.Marshal(AutomationPayload{Host: host})
+	if err != nil {
+		return nil, err
+	}
+	return asynq.NewTask(TypeDockerRegistryCheck, payload, asynq.Queue(QueueDockerRegistryCheck), asynq.MaxRetry(2), asynq.Retention(AutomationRetention)), nil
 }
 
 // NewSystemStatisticsTask creates a system-statistics task.

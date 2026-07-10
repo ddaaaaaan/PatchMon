@@ -131,44 +131,10 @@ func (s *DockerStore) ReceiveDockerData(ctx context.Context, hostID string, payl
 	// Map: "repository|tag|image_id" -> docker_images.id (UUID)
 	imageIDMap := make(map[string]string)
 
-	// 1. Process images from containers first
-	for _, c := range payload.Containers {
-		if c.ImageRepository == "" || c.ImageTag == "" {
-			continue
-		}
-		imgID := c.ImageID
-		if imgID == "" {
-			imgID = "unknown"
-		}
-		key := c.ImageRepository + "|" + c.ImageTag + "|" + imgID
-		if _, ok := imageIDMap[key]; ok {
-			continue
-		}
-		source := c.ImageSource
-		if source == "" {
-			source = "docker-hub"
-		}
-		createdAt := timeToPg(c.CreatedAt)
-		id := uuid.New().String()
-		retID, err := d.Queries.UpsertDockerImage(ctx, db.UpsertDockerImageParams{
-			ID:          id,
-			Repository:  c.ImageRepository,
-			Tag:         c.ImageTag,
-			ImageID:     imgID,
-			Digest:      nil,
-			SizeBytes:   nil,
-			Source:      source,
-			CreatedAt:   createdAt,
-			LastChecked: nowPg,
-			UpdatedAt:   nowPg,
-		})
-		if err != nil {
-			return nil, err
-		}
-		imageIDMap[key] = retID
-	}
-
-	// 2. Process standalone images
+	// 1. Process standalone images first — they carry the registry digest
+	// (RepoDigests). Container-derived rows (step 2) have no digest, and the
+	// key-dedupe below skips already-seen images, so this order is what gets
+	// digests persisted for images that containers reference.
 	for _, img := range payload.Images {
 		key := img.Repository + "|" + img.Tag + "|" + img.ImageID
 		if _, ok := imageIDMap[key]; ok {
@@ -206,6 +172,43 @@ func (s *DockerStore) ReceiveDockerData(ctx context.Context, hostID string, payl
 		imageIDMap[key] = retID
 	}
 	result.ImagesReceived = len(payload.Images)
+
+	// 2. Process images only referenced by containers (no standalone report)
+	for _, c := range payload.Containers {
+		if c.ImageRepository == "" || c.ImageTag == "" {
+			continue
+		}
+		imgID := c.ImageID
+		if imgID == "" {
+			imgID = "unknown"
+		}
+		key := c.ImageRepository + "|" + c.ImageTag + "|" + imgID
+		if _, ok := imageIDMap[key]; ok {
+			continue
+		}
+		source := c.ImageSource
+		if source == "" {
+			source = "docker-hub"
+		}
+		createdAt := timeToPg(c.CreatedAt)
+		id := uuid.New().String()
+		retID, err := d.Queries.UpsertDockerImage(ctx, db.UpsertDockerImageParams{
+			ID:          id,
+			Repository:  c.ImageRepository,
+			Tag:         c.ImageTag,
+			ImageID:     imgID,
+			Digest:      nil,
+			SizeBytes:   nil,
+			Source:      source,
+			CreatedAt:   createdAt,
+			LastChecked: nowPg,
+			UpdatedAt:   nowPg,
+		})
+		if err != nil {
+			return nil, err
+		}
+		imageIDMap[key] = retID
+	}
 
 	// 3. Process containers — snapshot existing statuses for change detection.
 	oldContainers, _ := d.Queries.GetContainersByHostID(ctx, hostID)

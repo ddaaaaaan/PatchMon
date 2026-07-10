@@ -345,6 +345,12 @@ func (h *AutomationHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			info, err = h.queueClient.Enqueue(t)
 		}
+	case "docker-registry-check":
+		var t *asynq.Task
+		t, err = queue.NewDockerRegistryCheckTask(host)
+		if err == nil {
+			info, err = h.queueClient.Enqueue(t)
+		}
 	case "agent-collection":
 		apiIds := h.registry.GetConnectedApiIDs()
 		if len(apiIds) == 0 {

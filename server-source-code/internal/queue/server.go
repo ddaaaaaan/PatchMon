@@ -70,6 +70,7 @@ func NewServer(opts asynq.RedisClientOpt, registry *agentregistry.Registry, db *
 			notifications.QueueNotifications: 2,
 			QueueScheduledReports:            1,
 			QueueMetricsSend:                 1,
+			QueueDockerRegistryCheck:         1,
 		},
 	})
 
@@ -128,6 +129,7 @@ func Mux(opts MuxOpts) *asynq.ServeMux {
 	patchRunsStore := store.NewPatchRunsStore(&hostctx.DBResolver{Default: db})
 	mux.Handle(TypeRunPatch, wrap(TypeRunPatch, NewRunPatchHandler(registry, patchRunsStore, opts.PoolCache, opts.QueueClient, log)))
 	mux.Handle(TypeMetricsSend, wrap(TypeMetricsSend, NewMetricsSendHandler(db, opts.PoolCache, opts.ServerVersion, log)))
+	mux.Handle(TypeDockerRegistryCheck, wrap(TypeDockerRegistryCheck, NewDockerRegistryCheckHandler(db, opts.PoolCache, opts.Emit, opts.Enc, log)))
 	return mux
 }
 
@@ -206,6 +208,14 @@ func NewScheduler(opts asynq.RedisClientOpt, db *database.DB, log *slog.Logger) 
 
 	dockerInvTask := asynq.NewTask(TypeDockerInvCleanup, nil)
 	if _, err := scheduler.Register("0 4 * * *", dockerInvTask, asynq.Queue(QueueDockerInvCleanup), asynq.Retention(AutomationRetention)); err != nil {
+		return nil, err
+	}
+
+	// Registry version check every 6 hours. The sweep dedupes per unique
+	// image and rate-limits per registry host, so this cadence stays well
+	// inside Docker Hub's anonymous limits.
+	dockerRegistryCheckTask := asynq.NewTask(TypeDockerRegistryCheck, nil)
+	if _, err := scheduler.Register("0 */6 * * *", dockerRegistryCheckTask, asynq.Queue(QueueDockerRegistryCheck), asynq.Retention(AutomationRetention)); err != nil {
 		return nil, err
 	}
 
